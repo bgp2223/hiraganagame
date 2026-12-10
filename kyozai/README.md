@@ -18,7 +18,7 @@ kyozai/
 |---|---|
 | `数学/立方体の切断/` | 立方体と正八面体、正三角形・正六角形の切り口（ベクター図、A4横PDF） |
 
-面積迷路は、リポジトリ直下の `menseki-meiro.html` と `menseki-meiro-pdf/`（バージョン２は `menseki-meiro-pdf/v2/`）にあります。
+面積迷路は、リポジトリ直下の `menseki-meiro.html` と `menseki-meiro-pdf/`（バージョン２＝レベル３〜６は `menseki-meiro-pdf/v2/`）にあります。
 
 ## 図を作り直すとき（立方体の切断）
 
