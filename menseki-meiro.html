@@ -142,6 +142,7 @@
     font-size: 13px;
   }
   .prob-no .lv { font-size: 11px; color: var(--muted); font-weight: 700; }
+  .prob-no .ask { font-size: 13px; font-weight: 700; margin-left: auto; }
   .fig { flex: 1; position: relative; min-height: 0; }
   .fig svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
   .answer-line { font-size: 14px; text-align: right; }
@@ -181,6 +182,12 @@
     「印刷する」からPDFに保存すれば、まなブリッジにそのままアップロードできます。
   </p>
   <div class="controls">
+    <label class="field" for="ver">バージョン
+      <select id="ver">
+        <option value="2" selected>バージョン２（形・聞き方いろいろ）</option>
+        <option value="1">バージョン１</option>
+      </select>
+    </label>
     <label class="field" for="level">レベル
       <select id="level">
         <option value="1">レベル１（長方形１つ）</option>
@@ -265,6 +272,7 @@
   }
 
   const MIN_SIDE = 2, MAX_SIDE = 9;
+  let VER = 2;   // 1：最初の版　2：形と聞き方をアレンジした版
 
   // 数字・英字・記号をすべて全角に
   const Z = str => String(str)
@@ -280,6 +288,12 @@
     else if (k === 2) { [nc, nr] = pick([[1, 2], [2, 1], [2, 2], [2, 2]]); }
     else if (k === 3) { [nc, nr] = pick([[1, 3], [3, 1], [2, 2], [2, 2], [2, 3], [3, 2], [3, 3]]); }
     else { [nc, nr] = pick([[2, 2], [2, 3], [3, 2], [3, 3], [3, 3]]); }
+    if (VER === 2) {
+      // 階段・L字・凹字など、すき間のある形を多めに
+      if (k === 2) [nc, nr] = pick([[1, 2], [2, 1], [2, 2], [2, 2], [2, 2]]);
+      else if (k === 3) [nc, nr] = pick([[2, 2], [2, 3], [3, 2], [3, 3], [3, 3], [4, 2]]);
+      else if (k >= 4) [nc, nr] = pick([[3, 3], [3, 3], [3, 3], [4, 2], [4, 3]]);
+    }
     if (nc * nr < k) return null;
 
     // 1マス1長方形から始めて、ランダムに合体
@@ -312,6 +326,10 @@
     const shape = { nc, nr, rects, W: [], H: [] };
     shape.owner = ownerGrid(shape);
     if (!canonical(shape) || hasHole(shape)) return null;
+    if (VER === 2 && k >= 2) {
+      const empty = shape.owner.flat().filter(o => o < 0).length;
+      if (empty === 0 && rand() < 0.7) return null;
+    }
 
     // 長さを決める（どの長方形の辺も2〜9）
     for (let t = 0; t < 40; t++) {
@@ -390,12 +408,55 @@
           const e = t <= sd.hi && sd.ext(t);
           if (e && start === null) start = t;
           if (!e && start !== null) {
-            out.push({ axis: sd.axis, a: start, b: t - 1, side: sd.side, rect: i });
+            out.push({ axis: sd.axis, a: start, b: t - 1, side: sd.side, rect: i, kind: start === sd.lo && t - 1 === sd.hi ? 'side' : 'part' });
             start = null;
           }
         }
       }
     });
+    if (VER === 2) out.push(...lineCandidates(s));
+    return out;
+  }
+
+  // バージョン２：いくつかの長方形にまたがる、まっすぐな外側の辺（合わせた長さ）
+  function lineCandidates(s) {
+    const out = [];
+    // 横の線（上側・下側）
+    for (let y = 0; y <= s.nr; y++) {
+      for (const side of ['top', 'bottom']) {
+        let start = null;
+        for (let c = 0; c <= s.nc; c++) {
+          const inside = side === 'top' ? inShape(s, y, c) : inShape(s, y - 1, c);
+          const outside = side === 'top' ? !inShape(s, y - 1, c) : !inShape(s, y, c);
+          const e = c < s.nc && inside && outside;
+          if (e && start === null) start = c;
+          if (!e && start !== null) {
+            const row = side === 'top' ? y : y - 1;
+            const owners = new Set(); for (let t = start; t < c; t++) owners.add(s.owner[row][t]);
+            if (owners.size >= 2) out.push({ axis: 'c', a: start, b: c - 1, side, rect: s.owner[row][start], kind: 'line' });
+            start = null;
+          }
+        }
+      }
+    }
+    // たての線（左側・右側）
+    for (let x = 0; x <= s.nc; x++) {
+      for (const side of ['left', 'right']) {
+        let start = null;
+        for (let r = 0; r <= s.nr; r++) {
+          const inside = side === 'left' ? inShape(s, r, x) : inShape(s, r, x - 1);
+          const outside = side === 'left' ? !inShape(s, r, x - 1) : !inShape(s, r, x);
+          const e = r < s.nr && inside && outside;
+          if (e && start === null) start = r;
+          if (!e && start !== null) {
+            const col = side === 'left' ? x : x - 1;
+            const owners = new Set(); for (let t = start; t < r; t++) owners.add(s.owner[t][col]);
+            if (owners.size >= 2) out.push({ axis: 'r', a: start, b: r - 1, side, rect: s.owner[start][col], kind: 'line' });
+            start = null;
+          }
+        }
+      }
+    }
     return out;
   }
 
@@ -412,7 +473,8 @@
     }
     for (const i of givenAreas) areas.set(i, { v: rw(s, s.rects[i]) * rh(s, s.rects[i]), step: null, deps: [] });
 
-    const done = () => target.type === 'area' ? areas.has(target.rect) : facts.has(spanKey(target.axis, target.a, target.b));
+    const done = () => target.type === 'total' ? s.rects.every((_, i) => areas.has(i))
+      : target.type === 'area' ? areas.has(target.rect) : facts.has(spanKey(target.axis, target.a, target.b));
 
     for (let round = 0; round < 30 && !done(); round++) {
       const nf = new Map(), na = new Map();
@@ -451,12 +513,19 @@
       f.deps.forEach(visit);
       steps.push(f.step);
     };
+    if (target.type === 'total') {
+      s.rects.forEach((_, i) => visit('A' + i));
+      const vals = s.rects.map((_, i) => areas.get(i).v);
+      const total = vals.reduce((a, b) => a + b, 0);
+      steps.push(`${vals.join(' + ')} = ${total}`);
+      return { steps, answer: total };
+    }
     visit(target.type === 'area' ? 'A' + target.rect : spanKey(target.axis, target.a, target.b));
     return { steps, answer: target.type === 'area' ? areas.get(target.rect).v : facts.get(spanKey(target.axis, target.a, target.b)).v };
   }
 
   // ---------- 問題を作る ----------
-  function makePuzzle(level) {
+  function makePuzzle(level, allowTotal = true) {
     for (let attempt = 0; attempt < 4000; attempt++) {
       const s = makeShape(level);
       if (!s) continue;
@@ -471,10 +540,17 @@
       labels.forEach(L => targets.push({ type: 'len', ...L }));
       s.rects.forEach((R, i) => targets.push({ type: 'area', rect: i }));
       const lenT = targets.filter(t => t.type === 'len'), areaT = targets.filter(t => t.type === 'area');
-      const target = (rand() < 0.62 || !areaT.length) ? pick(lenT) : pick(areaT);
+      let target;
+      if (VER === 2) target = pickTargetV2(level, s, lenT, areaT, allowTotal);
+      else target = (rand() < 0.62 || !areaT.length) ? pick(lenT) : pick(areaT);
       if (!target) continue;
 
-      const areasG = s.rects.map((_, i) => i).filter(i => !(target.type === 'area' && target.rect === i));
+      let areasG = s.rects.map((_, i) => i).filter(i => !(target.type === 'area' && target.rect === i));
+      if (target.type === 'total') {
+        // 面積をいくつか伏せて、長さから求めさせる
+        const hide = shuffle([...areasG]).slice(0, level >= 4 ? 2 : 1);
+        areasG = areasG.filter(i => !hide.includes(i));
+      }
       let labelsG = labels.filter(L => !(target.type === 'len' && L.axis === target.axis && L.a === target.a && L.b === target.b));
       if (!solve(s, areasG, labelsG, target)) continue;
 
@@ -500,6 +576,21 @@
       return pz;
     }
     return null;
+  }
+
+  // バージョン２：聞く場所をいろいろに（またがる長さ・辺の一部・全体の面積を多めに）
+  function pickTargetV2(level, s, lenT, areaT, allowTotal) {
+    const groups = [
+      { w: 0.30, list: lenT.filter(t => t.kind === 'line') },
+      { w: 0.20, list: lenT.filter(t => t.kind === 'part') },
+      { w: level >= 2 && allowTotal ? 0.15 : 0, list: [{ type: 'total' }] },
+      { w: 0.15, list: areaT },
+      { w: 0.15, list: lenT.filter(t => t.kind === 'side') },
+    ].filter(g => g.list.length && g.w > 0);
+    if (!groups.length) return null;
+    let r = rand() * groups.reduce((a, g) => a + g.w, 0);
+    for (const g of groups) { if ((r -= g.w) <= 0) return pick(g.list); }
+    return pick(groups[groups.length - 1].list);
   }
 
   // ---------- 描く ----------
@@ -553,8 +644,11 @@
       }
       const hit = b => !(b.x1 <= box.x0 || box.x1 <= b.x0 || b.y1 <= box.y0 || box.y1 <= b.y0);
       if (cells.some(hit) || boxes.some(hit)) return null;
+      // 同じ線の同じ側で、弧どうしが重なるものはさける
+      const line = { axis: L.axis, pos: L.axis === 'c' ? arc.y0 : arc.x0, d: L.axis === 'c' ? Math.sign(arc.cy - arc.y0) : Math.sign(arc.cx - arc.x0), a: L.a, b: L.b };
+      if (VER === 2 && items.some(it => it.line.axis === line.axis && it.line.pos === line.pos && it.line.d === line.d && it.line.a <= line.b && line.a <= it.line.b)) return null;
       boxes.push(box);
-      items.push({ L, isT, arc, tx, ty, anchor, box });
+      items.push({ L, isT, arc, tx, ty, anchor, box, line });
     }
     let minX = 0, minY = 0, maxX = X[X.length - 1], maxY = Y[Y.length - 1];
     boxes.forEach(b => { minX = Math.min(minX, b.x0); minY = Math.min(minY, b.y0); maxX = Math.max(maxX, b.x1); maxY = Math.max(maxY, b.y1); });
@@ -585,7 +679,10 @@
     // 面積
     s.rects.forEach((R, i) => {
       const x = X[R.c0], y = Y[R.r0], w = X[R.c1 + 1] - x, h = Y[R.r1 + 1] - y;
-      const isT = pz.target.type === 'area' && pz.target.rect === i;
+      // 全体の面積を聞く問題では、伏せた面積は問題ページに書かない（答えページでは赤で書く）
+      const hidden = pz.target.type === 'total' && !pz.areas.includes(i);
+      if (hidden && !showAnswer) return;
+      const isT = (pz.target.type === 'area' && pz.target.rect === i) || hidden;
       const A = rw(s, R) * rh(s, R);
       const unit = opt.unit ? 'ｃｍ²' : '';
       const main = isT && !showAnswer ? opt.sym : Z(A);
@@ -638,6 +735,7 @@
 
   function build(seed) {
     rand = mulberry32(seed);
+    VER = +document.getElementById('ver').value;
     const opt = {
       level: document.getElementById('level').value,
       count: +document.getElementById('count').value,
@@ -650,8 +748,11 @@
     const puzzles = [], seen = new Set();
     for (const lv of plan) {
       let pz = null;
+      // 「全体の面積」は4問に1問くらいまで（かたよらないように）
+      const totals = puzzles.filter(q => q.target.type === 'total').length;
+      const allowTotal = totals < Math.ceil((puzzles.length + 1) / 4);
       for (let t = 0; t < 30; t++) {
-        pz = makePuzzle(lv);
+        pz = makePuzzle(lv, allowTotal);
         if (pz && !seen.has(signature(pz))) break;
       }
       if (!pz) continue;
@@ -659,7 +760,7 @@
       puzzles.push(pz);
     }
 
-    const lvLabel = opt.level === 'mix' ? 'ミックス' : 'レベル' + Z(opt.level);
+    const lvLabel = (opt.level === 'mix' ? 'ミックス' : 'レベル' + Z(opt.level)) + (VER === 2 ? '　バージョン２' : '');
     const pages = Math.ceil(puzzles.length / 6);
     let html = '';
     const sheet = (p, answer) => {
@@ -667,12 +768,13 @@
       let cells = '';
       chunk.forEach((pz, k) => {
         const no = p * 6 + k + 1;
-        const unit = opt.unit ? (pz.target.type === 'area' ? 'ｃｍ²' : 'ｃｍ') : '';
-        const symHtml = esc(opt.sym);
+        const unit = opt.unit ? (pz.target.type === 'len' ? 'ｃｍ' : 'ｃｍ²') : '';
+        const symHtml = (pz.target.type === 'total' ? '全体の面積　' : '') + esc(opt.sym);
+        const ask = pz.target.type === 'total' ? '<span class="ask">図形全体の面積は何ｃｍ²？</span>' : '';
         const ansLine = answer
           ? `<ol class="steps">${pz.steps.map(st => `<li>${esc(Z(st.replace(/ /g, '')))}</li>`).join('')}</ol><div class="answer-line filled">こたえ　${symHtml}＝${Z(pz.answer)}${unit}</div>`
           : `<div class="answer-line">こたえ　${symHtml}＝<span class="blank"></span>${unit}</div>`;
-        cells += `<div class="prob"><div class="prob-no"><span class="no">${Z(no)}</span><span class="lv">レベル${Z(pz.level)}</span></div><div class="fig">${renderSvg(pz, opt, answer)}</div>${ansLine}</div>`;
+        cells += `<div class="prob"><div class="prob-no"><span class="no">${Z(no)}</span><span class="lv">レベル${Z(pz.level)}</span>${ask}</div><div class="fig">${renderSvg(pz, opt, answer)}</div>${ansLine}</div>`;
       });
       for (let k = chunk.length; k < 6; k++) cells += '<div></div>';
       return `<section class="sheet">
@@ -695,10 +797,11 @@
   document.getElementById('btn-new').addEventListener('click', newSeed);
   document.getElementById('btn-same').addEventListener('click', () => build(+seedInput.value || 1));
   document.getElementById('btn-print').addEventListener('click', () => window.print());
-  ['level', 'count', 'symbol', 'unit', 'answers', 'title'].forEach(id =>
+  ['ver', 'level', 'count', 'symbol', 'unit', 'answers', 'title'].forEach(id =>
     document.getElementById(id).addEventListener('change', () => build(+seedInput.value || 1)));
 
   const q = new URLSearchParams(location.search);
+  if (q.get('ver')) document.getElementById('ver').value = q.get('ver');
   if (q.get('level')) document.getElementById('level').value = q.get('level');
   if (q.get('count')) document.getElementById('count').value = q.get('count');
   if (q.get('seed')) { seedInput.value = q.get('seed'); build(+q.get('seed')); } else newSeed();
