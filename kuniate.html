@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>国名当てクイズ（旧国名）</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --sky: #FFF4D6; --sun: #FFB703; --coral: #FF6B6B; --leaf: #4CB963;
+    --grape: #7B61FF; --ink: #4A3B2A; --card: #FFFFFF;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; }
+  body {
+    font-family: 'M PLUS Rounded 1c', 'Hiragino Maru Gothic ProN', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'Meiryo', 'IPAPGothic', sans-serif;
+    background: var(--sky); color: var(--ink); min-height: 100vh;
+  }
+  button { font-family: inherit; color: inherit; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 12px; }
+  h1 { font-size: 1.6rem; margin: 6px 0 2px; text-align: center; font-weight: 800; }
+  .sub { text-align: center; margin: 0 0 14px; font-size: .95rem; opacity: .8; }
+  .card { background: var(--card); border-radius: 20px; padding: 14px; box-shadow: 0 4px 0 rgba(74,59,42,.12); margin-bottom: 12px; }
+
+  /* menu */
+  .menu { display: grid; gap: 12px; }
+  .mbtn {
+    border: none; border-radius: 18px; padding: 16px 18px; text-align: left; cursor: pointer;
+    background: #fff; box-shadow: 0 5px 0 rgba(74,59,42,.18); font-size: 1.2rem; font-weight: 800;
+  }
+  .mbtn small { display: block; font-weight: 400; font-size: .85rem; margin-top: 4px; opacity: .75; }
+  .mbtn:active { transform: translateY(3px); box-shadow: 0 2px 0 rgba(74,59,42,.18); }
+  .m1 { border-left: 12px solid var(--sun); } .m2 { border-left: 12px solid var(--leaf); } .m3 { border-left: 12px solid var(--grape); }
+
+  /* header */
+  .bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; font-weight: 800; }
+  .pill { background: #fff; border-radius: 999px; padding: 6px 14px; box-shadow: 0 3px 0 rgba(74,59,42,.12); }
+  .quit { border: none; background: #fff; border-radius: 999px; padding: 6px 14px; cursor: pointer; font-weight: 700; box-shadow: 0 3px 0 rgba(74,59,42,.12); }
+
+  /* map */
+  .mapbox { position: relative; border-radius: 14px; overflow: auto; background: #bcd5e6; max-height: 64vh; }
+  .mapbox svg { display: block; width: 100%; height: auto; touch-action: manipulation; }
+  .mapbox.big svg { width: 200%; }
+  .mapbox.tap svg { cursor: crosshair; }
+  .zoom { margin-top: 8px; text-align: right; }
+  .zoom button { border: none; background: #fff; border-radius: 999px; padding: 6px 14px; cursor: pointer; font-weight: 700; box-shadow: 0 3px 0 rgba(74,59,42,.12); }
+
+  /* question */
+  .q { text-align: center; }
+  .qname { font-size: 2.4rem; font-weight: 800; line-height: 1.1; }
+  .qyomi { font-size: 1.1rem; opacity: .75; margin-top: 4px; }
+  .qtext { font-size: 1.15rem; font-weight: 800; margin-bottom: 10px; }
+  .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .opts.dou { grid-template-columns: repeat(4, 1fr); }
+  .opt {
+    border: none; border-radius: 16px; padding: 12px 6px; cursor: pointer; background: #fff7e0;
+    box-shadow: 0 4px 0 rgba(74,59,42,.22); font-size: 1.5rem; font-weight: 800; line-height: 1.15;
+  }
+  .opt small { display: block; font-size: .75rem; font-weight: 400; opacity: .7; margin-top: 2px; }
+  .opts.dou .opt { font-size: 1.05rem; padding: 12px 2px; }
+  .opt:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(74,59,42,.22); }
+  .opt.ok { background: #bff0c8; outline: 4px solid var(--leaf); }
+  .opt.ng { background: #ffd0d0; outline: 4px solid var(--coral); }
+  .opt:disabled { cursor: default; }
+
+  .result { text-align: center; }
+  .mark { font-size: 2.6rem; font-weight: 800; }
+  .mark.ok { color: var(--leaf); } .mark.ng { color: var(--coral); }
+  .ans { font-size: 1.2rem; font-weight: 800; margin: 4px 0; }
+  .where { font-size: 1rem; margin: 2px 0 8px; }
+  .gen { background: #fff0d0; border-radius: 12px; padding: 8px 10px; font-weight: 700; margin: 8px 0; font-size: .95rem; }
+  .next { border: none; background: var(--sun); border-radius: 16px; padding: 12px 30px; font-size: 1.2rem; font-weight: 800; cursor: pointer; box-shadow: 0 5px 0 #c98a00; }
+  .next:active { transform: translateY(3px); box-shadow: 0 2px 0 #c98a00; }
+
+  .final { text-align: center; padding: 24px 12px; }
+  .final .big { font-size: 3rem; font-weight: 800; }
+  .stars { font-size: 2.4rem; margin: 6px 0; }
+  .hide { display: none !important; }
+  @media (max-width: 560px) { .qname { font-size: 2rem; } .opt { font-size: 1.3rem; } .opts.dou { grid-template-columns: repeat(2, 1fr); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>国名当てクイズ</h1>
+  <p class="sub">むかしの地いき（旧国名）を当てよう！ 1868年（明治元年）の地図</p>
+
+  <div id="menu" class="menu">
+    <button class="mbtn m1" data-mode="where">① この国はどこ？<small>地図に出る赤い印の国の名前を、4つから選ぼう</small></button>
+    <button class="mbtn m2" data-mode="tap">② 地図でタップ！<small>出てきた国の名前の場所を、地図の上でタップしよう</small></button>
+    <button class="mbtn m3" data-mode="dou">③ どの道（どう）かな？<small>赤い印の国は、五畿七道のどれかを答えよう</small></button>
+  </div>
+
+  <div id="game" class="hide">
+    <div class="bar">
+      <button class="quit" id="quit">← もどる</button>
+      <span class="pill" id="prog"></span>
+      <span class="pill" id="score"></span>
+    </div>
+    <div class="card">
+      <div class="mapbox" id="mapbox">
+        <svg id="svg" viewBox="0 62 2000 1436" xmlns="http://www.w3.org/2000/svg">
+          <image href="kuni_map.jpg" x="0" y="0" width="2000" height="1553"/>
+          <g id="marks"></g>
+        </svg>
+      </div>
+      <div class="zoom"><button id="zoomBtn">🔍 大きく見る</button></div>
+    </div>
+    <div class="card" id="panel"></div>
+  </div>
+
+  <div id="end" class="card final hide"></div>
+</div>
+
+<script>
+const D = [{"n": "蝦夷地", "r": "えぞち", "x": 450, "y": 517, "d": "-", "h": "北海道"}, {"n": "陸奥", "r": "むつ", "x": 1800, "y": 233, "d": "東山道", "h": "青森県"}, {"n": "陸中", "r": "りくちゅう", "x": 1842, "y": 412, "d": "東山道", "h": "岩手県"}, {"n": "陸前", "r": "りくぜん", "x": 1763, "y": 573, "d": "東山道", "h": "宮城県"}, {"n": "羽前", "r": "うぜん", "x": 1653, "y": 563, "d": "東山道", "h": "山形県"}, {"n": "羽後", "r": "うご", "x": 1708, "y": 386, "d": "東山道", "h": "秋田県"}, {"n": "岩代", "r": "いわしろ", "x": 1583, "y": 720, "d": "東山道", "h": "福島県の西部"}, {"n": "磐城", "r": "いわき", "x": 1693, "y": 757, "d": "東山道", "h": "福島県の東部"}, {"n": "佐渡", "r": "さど", "x": 1425, "y": 583, "d": "北陸道", "h": "新潟県の佐渡島"}, {"n": "能登", "r": "のと", "x": 1218, "y": 658, "d": "北陸道", "h": "石川県の北部"}, {"n": "越後", "r": "えちご", "x": 1461, "y": 698, "d": "北陸道", "h": "新潟県"}, {"n": "越中", "r": "えっちゅう", "x": 1240, "y": 763, "d": "北陸道", "h": "富山県"}, {"n": "加賀", "r": "かが", "x": 1150, "y": 782, "d": "北陸道", "h": "石川県の南部"}, {"n": "越前", "r": "えちぜん", "x": 1105, "y": 838, "d": "北陸道", "h": "福井県の北部"}, {"n": "若狭", "r": "わかさ", "x": 1015, "y": 885, "d": "北陸道", "h": "福井県の南西部"}, {"n": "飛騨", "r": "ひだ", "x": 1218, "y": 838, "d": "東山道", "h": "岐阜県の北部"}, {"n": "信濃", "r": "しなの", "x": 1323, "y": 852, "d": "東山道", "h": "長野県"}, {"n": "上野", "r": "こうづけ", "x": 1450, "y": 822, "d": "東山道", "h": "群馬県"}, {"n": "下野", "r": "しもつけ", "x": 1553, "y": 818, "d": "東山道", "h": "栃木県"}, {"n": "常陸", "r": "ひたち", "x": 1612, "y": 886, "d": "東海道", "h": "茨城県"}, {"n": "下総", "r": "しもうさ", "x": 1565, "y": 967, "d": "東海道", "h": "千葉県の北部"}, {"n": "上総", "r": "かずさ", "x": 1556, "y": 1022, "d": "東海道", "h": "千葉県の中部"}, {"n": "安房", "r": "あわ", "x": 1523, "y": 1065, "d": "東海道", "h": "千葉県の南部"}, {"n": "武蔵", "r": "むさし", "x": 1480, "y": 930, "d": "東海道", "h": "東京都・埼玉県"}, {"n": "相模", "r": "さがみ", "x": 1443, "y": 998, "d": "東海道", "h": "神奈川県"}, {"n": "甲斐", "r": "かい", "x": 1370, "y": 943, "d": "東海道", "h": "山梨県"}, {"n": "駿河", "r": "するが", "x": 1376, "y": 1010, "d": "東海道", "h": "静岡県の中部・東部"}, {"n": "伊豆", "r": "いず", "x": 1390, "y": 1066, "d": "東海道", "h": "静岡県の伊豆半島"}, {"n": "遠江", "r": "とおとうみ", "x": 1255, "y": 1043, "d": "東海道", "h": "静岡県の西部"}, {"n": "三河", "r": "みかわ", "x": 1196, "y": 1007, "d": "東海道", "h": "愛知県の東部"}, {"n": "尾張", "r": "おわり", "x": 1147, "y": 968, "d": "東海道", "h": "愛知県の西部"}, {"n": "美濃", "r": "みの", "x": 1157, "y": 910, "d": "東山道", "h": "岐阜県の南部"}, {"n": "近江", "r": "おうみ", "x": 1052, "y": 965, "d": "東山道", "h": "滋賀県"}, {"n": "伊賀", "r": "いが", "x": 1046, "y": 1012, "d": "東海道", "h": "三重県の西部"}, {"n": "伊勢", "r": "いせ", "x": 1062, "y": 1055, "d": "東海道", "h": "三重県の中部"}, {"n": "志摩", "r": "しま", "x": 1125, "y": 1082, "d": "東海道", "h": "三重県の南東部"}, {"n": "山城", "r": "やましろ", "x": 990, "y": 962, "d": "畿内", "h": "京都府の南部"}, {"n": "大和", "r": "やまと", "x": 988, "y": 1062, "d": "畿内", "h": "奈良県"}, {"n": "河内", "r": "かわち", "x": 970, "y": 1020, "d": "畿内", "h": "大阪府の東部"}, {"n": "和泉", "r": "いずみ", "x": 925, "y": 1025, "d": "畿内", "h": "大阪府の南部"}, {"n": "摂津", "r": "せっつ", "x": 942, "y": 972, "d": "畿内", "h": "大阪府の北部・兵庫県の南東部"}, {"n": "紀伊", "r": "きい", "x": 950, "y": 1146, "d": "南海道", "h": "和歌山県・三重県の南部"}, {"n": "丹波", "r": "たんば", "x": 957, "y": 914, "d": "山陰道", "h": "京都府の中部・兵庫県の東部"}, {"n": "丹後", "r": "たんご", "x": 948, "y": 851, "d": "山陰道", "h": "京都府の北部"}, {"n": "但馬", "r": "たじま", "x": 893, "y": 862, "d": "山陰道", "h": "兵庫県の北部"}, {"n": "因幡", "r": "いなば", "x": 835, "y": 853, "d": "山陰道", "h": "鳥取県の東部"}, {"n": "伯耆", "r": "ほうき", "x": 755, "y": 837, "d": "山陰道", "h": "鳥取県の西部"}, {"n": "出雲", "r": "いずも", "x": 668, "y": 834, "d": "山陰道", "h": "島根県の東部"}, {"n": "石見", "r": "いわみ", "x": 588, "y": 865, "d": "山陰道", "h": "島根県の西部"}, {"n": "隠岐", "r": "おき", "x": 790, "y": 706, "d": "山陰道", "h": "島根県の隠岐諸島"}, {"n": "播磨", "r": "はりま", "x": 868, "y": 933, "d": "山陽道", "h": "兵庫県の南西部"}, {"n": "美作", "r": "みまさか", "x": 778, "y": 886, "d": "山陽道", "h": "岡山県の北部"}, {"n": "備前", "r": "びぜん", "x": 775, "y": 945, "d": "山陽道", "h": "岡山県の南東部"}, {"n": "備中", "r": "びっちゅう", "x": 712, "y": 918, "d": "山陽道", "h": "岡山県の西部"}, {"n": "備後", "r": "びんご", "x": 668, "y": 920, "d": "山陽道", "h": "広島県の東部"}, {"n": "安芸", "r": "あき", "x": 586, "y": 927, "d": "山陽道", "h": "広島県の西部"}, {"n": "周防", "r": "すおう", "x": 497, "y": 938, "d": "山陽道", "h": "山口県の東部"}, {"n": "長門", "r": "ながと", "x": 428, "y": 931, "d": "山陽道", "h": "山口県の西部"}, {"n": "淡路", "r": "あわじ", "x": 864, "y": 1033, "d": "南海道", "h": "兵庫県の淡路島"}, {"n": "讃岐", "r": "さぬき", "x": 760, "y": 1040, "d": "南海道", "h": "香川県"}, {"n": "阿波", "r": "あわ", "x": 789, "y": 1097, "d": "南海道", "h": "徳島県"}, {"n": "伊予", "r": "いよ", "x": 592, "y": 1090, "d": "南海道", "h": "愛媛県"}, {"n": "土佐", "r": "とさ", "x": 662, "y": 1117, "d": "南海道", "h": "高知県"}, {"n": "筑前", "r": "ちくぜん", "x": 308, "y": 997, "d": "西海道", "h": "福岡県の西部"}, {"n": "筑後", "r": "ちくご", "x": 302, "y": 1060, "d": "西海道", "h": "福岡県の南部"}, {"n": "豊前", "r": "ぶぜん", "x": 357, "y": 1011, "d": "西海道", "h": "福岡県の東部・大分県の北部"}, {"n": "豊後", "r": "ぶんご", "x": 408, "y": 1105, "d": "西海道", "h": "大分県"}, {"n": "肥前", "r": "ひぜん", "x": 222, "y": 1037, "d": "西海道", "h": "佐賀県・長崎県"}, {"n": "肥後", "r": "ひご", "x": 303, "y": 1140, "d": "西海道", "h": "熊本県"}, {"n": "日向", "r": "ひゅうが", "x": 345, "y": 1242, "d": "西海道", "h": "宮崎県"}, {"n": "薩摩", "r": "さつま", "x": 217, "y": 1253, "d": "西海道", "h": "鹿児島県の西部"}, {"n": "大隅", "r": "おおすみ", "x": 262, "y": 1320, "d": "西海道", "h": "鹿児島県の東部"}, {"n": "壱岐", "r": "いき", "x": 183, "y": 942, "d": "西海道", "h": "長崎県の壱岐島"}, {"n": "対馬", "r": "つしま", "x": 225, "y": 853, "d": "西海道", "h": "長崎県の対馬"}, {"n": "琉球", "r": "りゅうきゅう", "x": 1617, "y": 1240, "d": "-", "h": "沖縄県"}];
+const DOU = ['畿内','東海道','東山道','北陸道','山陰道','山陽道','南海道','西海道'];
+const DOUCOL = {'畿内':'#c9b3dc','東海道':'#f6a98d','東山道':'#cfe0c9','北陸道':'#a8c77a','山陰道':'#cdd3df','山陽道':'#f4bccb','南海道':'#b3b1d4','西海道':'#f7e6a0'};
+const GEN = {
+  '対馬':'元寇（1274年・1281年）で、元と高麗の軍が最初に攻めてきた島だよ。',
+  '壱岐':'元寇（1274年・1281年）で、対馬の次に攻められた島だよ。',
+  '筑前':'博多湾があるところ。元寇に備えて、海ぞいに元寇防塁（石の壁）がつくられたよ。',
+  '肥前':'鷹島（たかしま）のあたりは、弘安の役（1281年）の大きな海戦の場所だよ。'
+};
+const NS = 'http://www.w3.org/2000/svg';
+const $ = id => document.getElementById(id);
+let mode, qs, idx, score, locked;
+const N = 10;
+
+function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+function start(m) {
+  mode = m;
+  const pool = D.filter(d => m !== 'dou' || d.d !== '-');
+  qs = shuffle(pool).slice(0, N);
+  idx = 0; score = 0;
+  $('menu').classList.add('hide'); $('end').classList.add('hide'); $('game').classList.remove('hide');
+  $('mapbox').classList.toggle('tap', m === 'tap');
+  ask();
+}
+
+function mark(x, y, color, pulse) {
+  const g = document.createElementNS(NS, 'g');
+  const c = document.createElementNS(NS, 'circle');
+  c.setAttribute('cx', x); c.setAttribute('cy', y); c.setAttribute('r', 26);
+  c.setAttribute('fill', 'rgba(255,255,255,.35)'); c.setAttribute('stroke', color); c.setAttribute('stroke-width', 9);
+  if (pulse) {
+    const a = document.createElementNS(NS, 'animate');
+    a.setAttribute('attributeName', 'r'); a.setAttribute('values', '22;40;22'); a.setAttribute('dur', '1.2s'); a.setAttribute('repeatCount', 'indefinite');
+    c.appendChild(a);
+  }
+  const dot = document.createElementNS(NS, 'circle');
+  dot.setAttribute('cx', x); dot.setAttribute('cy', y); dot.setAttribute('r', 7); dot.setAttribute('fill', color);
+  g.appendChild(c); g.appendChild(dot);
+  $('marks').appendChild(g);
+}
+
+function ask() {
+  locked = false;
+  $('marks').innerHTML = '';
+  $('prog').textContent = `${idx + 1} / ${N} もん`;
+  $('score').textContent = `⭐ ${score}`;
+  const q = qs[idx], panel = $('panel');
+  if (mode === 'tap') {
+    panel.innerHTML = `<div class="q"><div class="qtext">この国を、地図でタップしよう！</div><div class="qname">${q.n}</div><div class="qyomi">${q.r}</div></div>`;
+  } else {
+    mark(q.x, q.y, '#e5322d', true);
+    if (mode === 'where') {
+      let same = shuffle(D.filter(d => d !== q && d.d === q.d && d.n !== q.n));
+      let other = shuffle(D.filter(d => d !== q && d.d !== q.d && d.n !== q.n));
+      const wrong = shuffle([...same.slice(0, 2), ...other]).filter((d, i, a) => a.findIndex(e => e.n === d.n) === i).slice(0, 3);
+      const opts = shuffle([q, ...wrong]);
+      panel.innerHTML = `<div class="q"><div class="qtext">赤い印の国は、どこかな？</div></div><div class="opts">` +
+        opts.map(o => `<button class="opt" data-n="${o.n}">${o.n}<small>${o.r}</small></button>`).join('') + `</div>`;
+      panel.querySelectorAll('.opt').forEach(b => b.onclick = () => answerChoice(b.dataset.n === q.n, b, q));
+    } else {
+      panel.innerHTML = `<div class="q"><div class="qtext">赤い印の「${q.n}（${q.r}）」は、どの道？</div></div><div class="opts dou">` +
+        DOU.map(o => `<button class="opt" data-n="${o}" style="background:${DOUCOL[o]}">${o}</button>`).join('') + `</div>`;
+      panel.querySelectorAll('.opt').forEach(b => b.onclick = () => answerChoice(b.dataset.n === q.d, b, q));
+    }
+  }
+}
+
+function showResult(ok, q, extra) {
+  const gen = GEN[q.n] ? `<div class="gen">⚔️ ${GEN[q.n]}</div>` : '';
+  const ds = q.d !== '-' ? `（${q.d}）` : '';
+  $('panel').insertAdjacentHTML('beforeend',
+    `<div class="result"><div class="mark ${ok ? 'ok' : 'ng'}">${ok ? '⭕ せいかい！' : '❌ ざんねん'}</div>` +
+    `<div class="ans">${q.n}（${q.r}）${ds}</div><div class="where">いまの ${q.h}</div>${extra || ''}${gen}` +
+    `<button class="next" id="next">${idx + 1 >= N ? '結果をみる' : 'つぎへ ▶'}</button></div>`);
+  $('score').textContent = `⭐ ${score}`;
+  $('next').onclick = () => { idx++; idx >= N ? finish() : ask(); };
+}
+
+function answerChoice(ok, btn, q) {
+  if (locked) return; locked = true;
+  if (ok) score++;
+  const all = $('panel').querySelectorAll('.opt');
+  all.forEach(b => {
+    b.disabled = true;
+    const right = mode === 'where' ? q.n : q.d;
+    if (b.dataset.n === right) b.classList.add('ok');
+  });
+  if (!ok) btn.classList.add('ng');
+  showResult(ok, q);
+}
+
+$('svg').addEventListener('click', e => {
+  if (mode !== 'tap' || locked) return;
+  const svg = $('svg'), pt = svg.createSVGPoint();
+  pt.x = e.clientX; pt.y = e.clientY;
+  const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+  const q = qs[idx];
+  let best = null, bd = 1e9;
+  D.forEach(d => { const dd = Math.hypot(d.x - p.x, d.y - p.y); if (dd < bd) { bd = dd; best = d; } });
+  const ok = best === q || Math.hypot(q.x - p.x, q.y - p.y) < 45;
+  locked = true;
+  if (ok) score++;
+  mark(q.x, q.y, '#2f9e4a', false);
+  if (!ok) mark(p.x, p.y, '#e5322d', false);
+  showResult(ok, q, ok ? '' : `<div class="where">タップしたのは「${best.n}」あたりだよ。みどりの印が ${q.n} だよ。</div>`);
+});
+
+function finish() {
+  $('game').classList.add('hide');
+  const e = $('end'); e.classList.remove('hide');
+  const stars = score >= 9 ? 3 : score >= 6 ? 2 : score >= 3 ? 1 : 0;
+  const msg = score >= 9 ? 'すごい！ 国名はかんぺき！' : score >= 6 ? 'いいね！ もうすこしで名人だよ' : score >= 3 ? 'がんばったね！ もう一回やってみよう' : 'まずは地図をよく見てみよう！';
+  e.innerHTML = `<div class="big">${score} / ${N}</div><div class="stars">${'⭐'.repeat(stars)}${'☆'.repeat(3 - stars)}</div><p>${msg}</p>` +
+    `<button class="next" id="again">もう一回</button> <button class="quit" id="back">メニューへ</button>`;
+  $('again').onclick = () => { e.classList.add('hide'); start(mode); };
+  $('back').onclick = () => { e.classList.add('hide'); $('menu').classList.remove('hide'); };
+}
+
+document.querySelectorAll('.mbtn').forEach(b => b.onclick = () => start(b.dataset.mode));
+$('quit').onclick = () => { $('game').classList.add('hide'); $('menu').classList.remove('hide'); };
+$('zoomBtn').onclick = () => {
+  const m = $('mapbox'); m.classList.toggle('big');
+  $('zoomBtn').textContent = m.classList.contains('big') ? '🔍 もとにもどす' : '🔍 大きく見る';
+};
+</script>
+</body>
+</html>
