@@ -4,6 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>国名当てクイズ（旧国名）</title>
+<link rel="manifest" href="kuniate.webmanifest">
+<link rel="apple-touch-icon" href="kuniate-icon-192.png">
+<meta name="theme-color" content="#FFB703">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="国名当て">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;700;800&display=swap" rel="stylesheet">
 <style>
@@ -238,6 +244,7 @@ $('zoomBtn').onclick = () => {
   const m = $('mapbox'); m.classList.toggle('big');
   $('zoomBtn').textContent = m.classList.contains('big') ? '🔍 もとにもどす' : '🔍 大きく見る';
 };
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('kuniate-sw.js').catch(() => {});
 </script>
 </body>
 </html>
